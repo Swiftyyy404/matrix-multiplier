@@ -3,9 +3,10 @@
 //
 //   GET  /api/ping      -> {"ok":true,...}
 //   POST /api/multiply[?angle=deg]
-//        body: "rA cA  a11 a12 ...  rB cB  b11 b12 ...  [rC cC ...]" (2 to 6 matrices, whitespace separated)
+//        body: "rA cA  a11 a12 ...  rB cB  b11 b12 ...  [rC cC ...]" (2 to 11 matrices, whitespace separated)
 //        cells may be expressions: 1/3, 2√3, sqrt(2), sin(30), cos(pi/3), 2^0.5, ...
 //        -> {"ok":true,"rows":r,"cols":c,"us":t,"cells":[{"f":"1/3","d":"0.333","x":false,"a":false},...]}
+//   POST /api/inverse[?angle=deg]   body: one square matrix, same format and reply
 //           f: exact fraction, or the value to 15 places when a = true (came from an irrational input)
 //           d: rounded to 3 places;  x: d is the exact value
 //
@@ -45,7 +46,7 @@
 
 static const char* VERSION = "2.0.0";
 static const int MAX_DIM = 64;
-static const int MAX_CHAIN = 6;        // up to 5 multiplications in one request
+static const int MAX_CHAIN = 11;       // up to 10 multiplications in one request
 static const int DECIMAL_DIGITS = 3;   // what the GUI shows
 static const int FULL_DIGITS = 15;     // inexact values handed back for reuse
 static const size_t MAX_REQUEST = 4 * 1024 * 1024;
@@ -168,12 +169,39 @@ static bool readMatrix(std::istringstream& in, Matrix& M, int which, bool degree
     return true;
 }
 
+static std::string resultJson(const Matrix& C, double us) {
+    std::ostringstream o;
+    char usBuf[32];
+    snprintf(usBuf, sizeof usBuf, "%.3f", us);
+    o << "{\"ok\":true,\"rows\":" << C.rows << ",\"cols\":" << C.cols << ",\"us\":" << usBuf << ",\"cells\":[";
+    for (size_t i = 0; i < C.a.size(); ++i) {
+        bool exact = false, full = false;
+        std::string dec = C.a[i].decimal(DECIMAL_DIGITS, exact);
+        std::string f = C.approx[i] ? C.a[i].decimal(FULL_DIGITS, full) : C.a[i].str();
+        if (i) o << ",";
+        o << "{\"f\":\"" << f << "\",\"d\":\"" << dec << "\",\"x\":" << (exact && !C.approx[i] ? "true" : "false")
+          << ",\"a\":" << (C.approx[i] ? "true" : "false") << "}";
+    }
+    o << "]}";
+    return o.str();
+}
+
+static std::string handleInverse(const std::string& body, bool degrees) {
+    std::istringstream in(body);
+    Matrix A, inv;
+    std::string resp, err;
+    if (!readMatrix(in, A, 0, degrees, resp)) return resp;
+    double t0 = nowUs();
+    if (!inverse(A, inv, err)) return errorJson(err);
+    return resultJson(inv, nowUs() - t0);
+}
+
 static std::string handleMultiply(const std::string& body, bool degrees) {
     std::istringstream in(body);
     std::vector<Matrix> ms;
     std::string resp, err;
     while (in >> std::ws, !in.eof()) {
-        if ((int)ms.size() == MAX_CHAIN) return errorJson("at most 6 matrices (5 multiplications) at once");
+        if ((int)ms.size() == MAX_CHAIN) return errorJson("at most 11 matrices (10 multiplications) at once");
         ms.push_back(Matrix());
         if (!readMatrix(in, ms.back(), (int)ms.size() - 1, degrees, resp)) return resp;
     }
@@ -201,22 +229,7 @@ static std::string handleMultiply(const std::string& body, bool degrees) {
             Rational::parse(C.a[i].decimal(20, exact), C.a[i], err);
         }
     }
-    double us = nowUs() - t0;
-
-    std::ostringstream o;
-    char usBuf[32];
-    snprintf(usBuf, sizeof usBuf, "%.3f", us);
-    o << "{\"ok\":true,\"rows\":" << C.rows << ",\"cols\":" << C.cols << ",\"us\":" << usBuf << ",\"cells\":[";
-    for (size_t i = 0; i < C.a.size(); ++i) {
-        bool exact = false, full = false;
-        std::string dec = C.a[i].decimal(DECIMAL_DIGITS, exact);
-        std::string f = C.approx[i] ? C.a[i].decimal(FULL_DIGITS, full) : C.a[i].str();
-        if (i) o << ",";
-        o << "{\"f\":\"" << f << "\",\"d\":\"" << dec << "\",\"x\":" << (exact && !C.approx[i] ? "true" : "false")
-          << ",\"a\":" << (C.approx[i] ? "true" : "false") << "}";
-    }
-    o << "]}";
-    return o.str();
+    return resultJson(C, nowUs() - t0);
 }
 
 static std::string route(const std::string& method, std::string path, const std::string& body) {
@@ -233,6 +246,10 @@ static std::string route(const std::string& method, std::string path, const std:
         if (method != "POST") return httpResponse(405, "Method Not Allowed", "application/json", errorJson("use POST"));
         bool degrees = query.find("angle=deg") != std::string::npos;
         return httpResponse(200, "OK", "application/json", handleMultiply(body, degrees));
+    }
+    if (path == "/api/inverse") {
+        if (method != "POST") return httpResponse(405, "Method Not Allowed", "application/json", errorJson("use POST"));
+        return httpResponse(200, "OK", "application/json", handleInverse(body, query.find("angle=deg") != std::string::npos));
     }
     if (method != "GET" && method != "HEAD") return httpResponse(405, "Method Not Allowed", "text/plain", "method not allowed");
 

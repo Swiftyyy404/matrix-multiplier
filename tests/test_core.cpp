@@ -189,6 +189,29 @@ static void testSpeed() {
     CHECK(us < 5000, "4x4 multiply should be fast");
 }
 
+// Inverses: exact for rationals (A * inv == I), refused when singular, accurate for irrationals.
+static void testInverse() {
+    std::string err;
+    for (int trial = 0; trial < 300; ++trial) {
+        int n = 1 + trial % 6;
+        Matrix A(n, n), inv, I;
+        for (size_t i = 0; i < A.a.size(); ++i) A.a[i] = Rational(BigInt(rand() % 19 - 9), BigInt(1 + rand() % 5));
+        if (!inverse(A, inv, err)) { CHECK(err == "no inverse", "singular message"); continue; }
+        bool ok = multiply(A, inv, I, err);
+        for (int i = 0; i < n; ++i) for (int j = 0; j < n; ++j) ok = ok && I.at(i, j) == Rational(i == j ? 1 : 0);
+        CHECK(ok, "A * inverse(A) == I");
+    }
+    Matrix S(2, 2), W(2, 3), inv;
+    S.at(0, 0) = Rational(1); S.at(0, 1) = Rational(2); S.at(1, 0) = Rational(2); S.at(1, 1) = Rational(4);
+    CHECK(!inverse(S, inv, err) && err == "no inverse", "singular");
+    S.approx[0] = 1;
+    CHECK(!inverse(S, inv, err), "singular in double precision");
+    CHECK(!inverse(W, inv, err), "not square");
+    S.at(1, 1) = Rational(5);
+    bool ex;
+    CHECK(inverse(S, inv, err) && inv.approx[0] && inv.at(0, 0).decimal(9, ex) == "5" && inv.at(0, 1).decimal(9, ex) == "-2", "inexact inverse");
+}
+
 int main() {
     printf("Running core tests...\n");
     testBigInt();
@@ -196,6 +219,7 @@ int main() {
     testIntegerShapes();
     testKnownFractions();
     testChaining();
+    testInverse();
     testSpeed();
     printf("%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

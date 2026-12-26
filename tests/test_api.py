@@ -105,8 +105,8 @@ res2 = post(A, C)
 exp2 = oracle(A, C)
 check([as_frac(c["f"]) for c in res2["cells"]] == [x for r in exp2 for x in r], "answer -> B")
 
-# 3) Chains of up to 6 matrices (5 multiplications) match multiplying pairwise.
-for n_mats in range(2, 7):
+# 3) Chains of up to 11 matrices (10 multiplications) match multiplying pairwise.
+for n_mats in range(2, 12):
     dims = [rng.randint(1, 4) for _ in range(n_mats + 1)]
     ms = [[[rand_entry(rng) for _ in range(dims[k + 1])] for _ in range(dims[k])] for k in range(n_mats)]
     res = post(*ms)
@@ -115,8 +115,8 @@ for n_mats in range(2, 7):
         exp = [[str(x) for x in r] for r in oracle(exp, M)]
     check(res["ok"] and [as_frac(c["f"]) for c in res["cells"]] == [Fraction(x) for r in exp for x in r],
           f"chain of {n_mats}: {res}")
-res = post(*([["1"]],) * 7)
-check(not res["ok"] and "at most 6" in res["error"], f"7 matrices rejected: {res}")
+res = post(*([["1"]],) * 12)
+check(not res["ok"] and "at most 11" in res["error"], f"12 matrices rejected: {res}")
 res = post([["1", "2"]], [["1"], ["2"]], [["1", "2"]], [["1"]])
 check(not res["ok"] and "C has 2 columns but D has 1 rows" in res["error"], f"chain mismatch: {res}")
 
@@ -154,6 +154,22 @@ res = post([["1", "1/0"]], [["1"], ["2"]])
 check(not res["ok"] and "zero" in res["error"], f"div by zero: {res}")
 res = post([["1", "2"]], [["1", "2"]])
 check(not res["ok"] and "mismatch" in res["error"], f"dimension mismatch: {res}")
+
+# 5b) Inverses are exact.
+def inverse(M):
+    n, m = len(M), len(M[0])
+    body = f"{n} {m} " + " ".join(v for r in M for v in r)
+    req = urllib.request.Request(BASE + "/api/inverse?angle=deg", data=body.encode(), method="POST")
+    return json.load(urllib.request.urlopen(req))
+for n in range(1, 9):
+    M = [[str(rng.randint(-9, 9)) if rng.random() < .7 else f"{rng.randint(-9, 9)}/{rng.randint(2, 7)}" for _ in range(n)] for _ in range(n)]
+    res = inverse(M)
+    if res["ok"]:
+        inv = [[res["cells"][i * n + j]["f"] for j in range(n)] for i in range(n)]
+        check(oracle(M, inv) == [[Fraction(int(i == j)) for j in range(n)] for i in range(n)], f"inverse {n}x{n}")
+check(inverse([["1", "2"], ["2", "4"]])["error"] == "no inverse", "singular matrix refused")
+check("square" in inverse([["1", "2"]])["error"], "non-square refused")
+check([c["d"] for c in inverse([["√2", "0"], ["0", "sin(30)"]])["cells"]] == ["0.707", "0", "0", "2"], "irrational inverse")
 
 # 6) Static files are served.
 for path in ["/", "/app.js", "/style.css", "/api/ping"]:
