@@ -2,96 +2,53 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131416" media="(prefers-color-scheme: dark)">
   <title>Matrix Multiplier</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M10 10l12 12M22 10L10 22' stroke='white' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="icon.svg">
+  <link rel="preload" href="vendor/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <span class="logo" aria-hidden="true">×</span>
-      <div>
-        <h1>Matrix Multiplier</h1>
-        <p class="sub">Up to 5 multiplications · √ sin cos · C++ engine</p>
-      </div>
-    </div>
-    <div class="top-right">
-      <div class="status" id="status" title="Backend connection">
-        <span class="dot"></span><span id="statusText">Connecting…</span>
-      </div>
-      <label class="switch" title="Recompute automatically while you type">
-        <input type="checkbox" id="live"><span class="track"><span class="knob"></span></span>Live
-      </label>
-      <button class="icon-btn" id="undoBtn" type="button" title="Undo matrix change (Alt+Z)">↶</button>
-      <button class="icon-btn" id="themeBtn" type="button" title="Toggle light / dark">◐</button>
-      <button class="icon-btn" id="helpBtn" type="button" title="Keyboard shortcuts (?)">?</button>
-    </div>
+  <header>
+    <h1>
+      <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+        <path class="ly" d="M15 1h7a5 5 0 0 1 5 5v7H15z"/>
+        <path class="lb" d="M1 15h12v12H6a5 5 0 0 1-5-5z"/>
+        <path class="lg" d="M15 15h12v7a5 5 0 0 1-5 5h-7z"/>
+      </svg>
+      Matrix Multiplier
+    </h1>
+    <nav>
+      <button class="ib" id="undo" data-icon="Undo2" data-tip="Undo" data-keys="Ctrl Z"></button>
+      <button class="ib" id="redo" data-icon="Redo2" data-tip="Redo" data-keys="Ctrl Y"></button>
+      <button class="ib" id="history" data-icon="History" data-tip="History" aria-haspopup="dialog"></button>
+      <button class="ib" id="keys" data-icon="Keyboard" data-tip="Shortcuts" data-keys="?" aria-haspopup="dialog"></button>
+      <button class="ib" id="settings" data-icon="Settings" data-tip="Settings" aria-haspopup="dialog"></button>
+    </nav>
   </header>
 
-  <main>
-    <section class="workspace" id="workspace" aria-label="Matrices"></section>
+  <main id="stage" tabindex="-1"><div id="board"></div></main>
 
-    <section class="keypad" id="keypad" aria-label="Insert into the selected cell">
-      <span class="kp-label">Insert</span>
-      <button type="button" data-ins="√" title="Square root: √2, √(1/2), 3√2">√</button>
-      <button type="button" data-ins="sin(" data-close=")" title="Sine">sin</button>
-      <button type="button" data-ins="cos(" data-close=")" title="Cosine">cos</button>
-      <button type="button" data-ins="tan(" data-close=")" title="Tangent">tan</button>
-      <button type="button" data-ins="π" title="Pi (also type pi)">π</button>
-      <button type="button" data-ins="°" title="Degrees, e.g. sin(30°), works in either mode">°</button>
-      <button type="button" data-ins="^" title="Power, e.g. 2^3 or 8^(1/3)">x<sup>y</sup></button>
-      <button type="button" data-ins="(" data-close=")" title="Brackets">( )</button>
-      <div class="seg" id="angleSeg" title="Unit for sin / cos / tan">
-        <button type="button" data-angle="deg">DEG</button>
-        <button type="button" data-angle="rad">RAD</button>
-      </div>
-    </section>
+  <footer>
+    <p id="note" role="status" aria-live="polite"></p>
+    <div id="dock" class="slab" role="toolbar" aria-label="Insert into cell">
+      <button id="frac" data-tip="Fraction" data-keys="/" aria-label="Fraction"></button>
+      <button data-ins="√" aria-label="Square root">√</button>
+      <button data-ins="^" data-tip="Power" data-keys="^" aria-label="Power">x<sup>y</sup></button>
+      <button data-ins="π" aria-label="Pi">π</button>
+      <button data-ins="(" data-close=")" aria-label="Brackets">( )</button>
+      <button data-ins="sin(" data-close=")">sin</button>
+      <button data-ins="cos(" data-close=")">cos</button>
+      <button data-ins="tan(" data-close=")">tan</button>
+      <button id="angle" data-tip="Angle unit"><span data-angle="deg">deg</span><span data-angle="rad">rad</span></button>
+    </div>
+    <div id="readout" aria-live="off"></div>
+  </footer>
 
-    <section class="bar">
-      <div class="dims" id="dims"></div>
-      <button class="primary" id="computeBtn" type="button">Multiply <kbd>Ctrl</kbd><kbd>Enter</kbd></button>
-      <div class="timing" id="timing"></div>
-    </section>
-
-    <div class="explain" id="explain">Hover over a result cell to see how it was computed.</div>
-
-    <section class="history">
-      <div class="history-head">
-        <h2>History</h2>
-        <span class="hint">Send any past answer back into a matrix</span>
-        <button class="link-btn" id="clearHistory" type="button">Clear</button>
-      </div>
-      <div class="history-list" id="historyList"></div>
-    </section>
-  </main>
-
-  <dialog id="help">
-    <h2>Fast entry</h2>
-    <table>
-      <tr><td><kbd>Space</kbd> <kbd>,</kbd> <kbd>Enter</kbd> <kbd>Tab</kbd></td><td>Next cell (A flows into B)</td></tr>
-      <tr><td><kbd>Shift</kbd>+<kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>Previous cell</td></tr>
-      <tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>Move around the grid</td></tr>
-      <tr><td><kbd>Backspace</kbd> on empty cell</td><td>Go back one cell</td></tr>
-      <tr><td><kbd>Enter</kbd> on the last cell</td><td>Multiply and save to history</td></tr>
-      <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Multiply and save to history</td></tr>
-      <tr><td><kbd>Alt</kbd>+<kbd>A</kbd> … <kbd>Alt</kbd>+<kbd>F</kbd></td><td>Put the answer into that matrix</td></tr>
-      <tr><td><kbd>Alt</kbd>+<kbd>Z</kbd></td><td>Undo a matrix change</td></tr>
-    </table>
-    <h2>Chains</h2>
-    <p>Press <b>+ × C</b> to multiply by another matrix, up to six (A·B·C·D·E·F, five multiplications). <b>✕</b> on a card removes it.</p>
-    <h2>Numbers</h2>
-    <p>Integers <code>-7</code>, decimals <code>0.25</code>, fractions <code>1/3</code>, scientific <code>1.5e-3</code>, and expressions:
-      <code>√2</code> <code>sqrt(3)</code> <code>3√2</code> <code>sin(30)</code> <code>cos(pi/3)</code> <code>tan(45)</code> <code>2π</code> <code>2^0.5</code> <code>8^(1/3)</code> <code>cbrt(-27)</code>.
-      DEG/RAD sets the unit for sin, cos and tan; <code>30°</code> is always degrees. Empty cells count as 0.</p>
-    <p>Results are shown to 3 decimal places (<code>≈</code> means rounded). The engine keeps fractions exact and irrational values to
-      double precision, so hover a cell for the full value, and Use as … reuses the full value, not the rounded one.</p>
-    <h2>Paste</h2>
-    <p>Paste a block into the first cell, from Excel, plain text <code>1 2; 3 4</code>, or <code>[[1,2],[3,4]]</code>. The matrix resizes to fit.</p>
-    <form method="dialog"><button class="primary" type="submit">Got it</button></form>
-  </dialog>
-
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="vendor/ui.js"></script>
+  <script src="expr.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
