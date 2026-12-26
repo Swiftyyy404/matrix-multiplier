@@ -1,111 +1,243 @@
-# Matrix Multiplier
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.svg">
+  <img src="docs/media/hero-light.svg" alt="Matrix Multiplier. A blue row and a yellow column light up and cross, and the green answer appears where they meet: 2×4 + 0×2 + 1×3 = 11" width="100%">
+</picture>
+</p>
 
-A fast matrix multiplier with an interactive GUI. Multiply a chain of up to **six matrices
-(five multiplications)** at once, A·B·C·D·E·F, and type expressions such as `√2`, `sin(30)`,
-`cos(pi/3)` or `2π` into any cell. Results are shown rounded to **3 decimal places**.
+<p align="center">
+  <img src="https://img.shields.io/badge/C%2B%2B11-exact%20engine-00599C?logo=cplusplus&logoColor=white" alt="C++11 exact engine">
+  <img src="https://img.shields.io/badge/JavaScript-no%20framework-F7DF1E?logo=javascript&logoColor=black" alt="JavaScript, no framework">
+  <img src="https://img.shields.io/badge/engine%20dependencies-0-6fc75f" alt="Zero engine dependencies">
+  <img src="https://img.shields.io/badge/checks%20passing-21%2C842-6fc75f" alt="21,842 checks passing">
+</p>
 
-The C++ engine keeps rational values as **exact fractions**, so `1/3 × 3` is exactly `1` and
-`sin(30°)` is exactly `1/2`. Irrational values (`√2`, `sin 1`, `π`) are computed in double
-precision. Only the display is rounded to 3 places: feeding an answer back into a matrix uses the full value.
+<p align="center">
+  <a href="#blue--yellow--green">The idea</a> ·
+  <a href="#a-quick-tour">Tour</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#engineering-highlights">Engineering highlights</a> ·
+  <a href="#run-it-yourself">Run it yourself</a> ·
+  <a href="docs/guide.md">User guide</a>
+</p>
 
-## Run it (Windows)
+Most matrix calculators hand you a grid of numbers and leave you to trust it. This one shows you where every number came from, and it never rounds behind your back: the C++ engine behind it, written from scratch, works in exact fractions.
 
-1. Double-click **`run.bat`**, or run this in a terminal from this folder:
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/demo-dark.gif">
+  <img src="docs/media/demo-light.gif" alt="Typing a number and watching the answers roll, pointing at an answer to see its row, column and sum, then adding a third matrix" width="100%">
+</picture>
+<br><sub>The real app. There is no "calculate" button: answers change as you type.</sub>
+</p>
 
-   ```bat
-   run.bat
-   ```
+## Blue × yellow = green
 
-2. Your browser opens at **http://localhost:8080**. Leave the console window open,
-   because it is the engine. Close it or press `Ctrl+C` to stop.
+That is the whole design. The first matrix sits bottom left, the second top right, and each answer sits **exactly where its row and its column cross**. It's how you'd line it up on paper if you had the space (it's known as Falk's scheme), so the layout does the explaining and the screen needs almost no text.
 
-`run.bat` builds the engine the first time. You need `g++` (MinGW) on your PATH.
-To rebuild after editing the C++ code:
+Colour carries the rest. Matrices take turns being blue and yellow, and wherever two of them meet, the answer is green. Point at any answer and the app shows its working: the row and column light up, and the sum appears underneath.
 
-```bat
-build.bat
-```
+## By the numbers
 
-Options: `build\matrix_server.exe --port 9000` (another port) and `--no-browser`.
-If port 8080 is busy, the server tries 8081, 8082, … and prints the URL it picked.
-
-### Other platforms / CMake
-
-```sh
-cmake -S . -B build && cmake --build build
-./build/matrix_server          # then open http://localhost:8080
-```
-
-On Linux or macOS you can also build with
-`g++ -std=c++11 -O2 -o build/matrix_server src/server.cpp`.
-
-## Using the GUI
-
-| Do this | How |
+| Result | What it is |
 |---|---|
-| Enter numbers fast | Type a number, then press `Space`, `,`, `Enter` or `Tab` to move on. The cursor runs through A, then B, then C, and so on. |
-| Multiply more matrices | Press **+ × C** after the last matrix to add another one, up to F (5 multiplications). **✕** on a card removes that matrix. |
-| √, sin, cos, tan, π | Type them (`sqrt(2)`, `√2`, `sin(30)`) or use the **Insert** keypad under the matrices. With text selected, the keypad wraps it: select `30` and press **sin** to get `sin(30)`. Cells with an expression or a fraction show their value, rounded to 3 places, underneath. |
-| Degrees or radians | The **DEG / RAD** switch sets the unit for sin, cos and tan. `30°` always means degrees. |
-| Multiply | Results update **live** as you type. `Ctrl+Enter`, the **Multiply** button, or `Enter` on the last cell also saves the calculation to History. |
-| Move around | Arrow keys. `Shift+Enter` goes back, and `Backspace` on an empty cell jumps to the previous cell. |
-| Resize | Click the `2 × 3 ▾` badge and pick a size on the grid, or use the `rows`/`cols` +/− buttons. Each matrix's columns are linked (⇄) to the next one's rows, so the product is always defined. |
-| Reuse the answer | Click a letter after **Use as** under the result (or press `Alt+A` … `Alt+F`). The full value is copied, not the 3-place rounding: exact fractions, or 15 decimal places for irrational results. |
-| Reuse an older answer | Each History card has **→ A B …** and **Restore**, which reloads the matrices that produced it. |
-| Paste a whole matrix | Paste into the first cell: Excel/Sheets ranges, `1 2; 3 4`, or `[[1,2],[3,4]]`. The matrix resizes to fit. |
-| See how a cell was computed | Hover a result cell. Its row of the first matrix and column of the last light up, and the calculation is written out below. The tooltip shows the full value. Click a cell to copy it. |
-| Rounding | Every result is shown to 3 decimal places. A value marked `≈` was rounded. |
-| Undo | `↶` button or `Alt+Z` undoes clears, pastes, resizes, and answer loads. |
-| Help | `?` button. |
+| **0** | rounding error on a 12×12 inverse where NumPy is off by up to 0.075 ([see it](#exact-means-exact)) |
+| **18 µs** | to multiply two 4×4 integer matrices exactly, or 45 µs when they're full of fractions |
+| **36 ms** | to multiply a chain of eleven 8×8 fraction matrices, with answers up to 70 characters long |
+| **21,842** | checks across three test suites, which compare the engine with exact arithmetic in two other languages |
+| **1,195** | lines of C++ for the whole engine: big integers, fractions, expression parser, matrices and web server |
 
-Accepted cell entries:
+<sub>Speeds are medians, measured inside the engine on a Windows 11 laptop.</sub>
 
-| Kind | Examples |
+## A quick tour
+
+### Type maths the way you write it
+
+Press `/` and the number becomes a stacked fraction. Press `^` and you're writing a raised power. Type `s` and it offers `sin( )`. Roots, π, brackets and degrees or radians all work, in any cell.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/write-dark.gif">
+  <img src="docs/media/write-light.gif" alt="Typing one third as a stacked fraction, five squared as a raised power, s completing to sin(30), and the square root of 2" width="680">
+</picture>
+</p>
+
+### Multiply up to eleven matrices at once
+
+Press **+** to add another. Every step along the way stays visible and labelled, so you can see where a long product went wrong. **Use as** sends the answer back into any matrix at full precision, and pointing at a letter lights up the matrix it would replace.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/chain-dark.png">
+  <img src="docs/media/chain-light.png" alt="Eleven 2×2 matrices from A to K in alternating blue and yellow, with ten running products below them and the Use as picker open" width="100%">
+</picture>
+</p>
+
+### The rest of it
+
+| You can | How it works |
 |---|---|
-| Numbers | `7`, `-2.5`, `.5`, `1/3`, `-3/4`, `1.5e-3`, `2.5/0.5` |
-| Roots | `√2`, `sqrt(2)`, `root(2)`, `3√2`, `√(1/2)`, `cbrt(-27)`, `8^(1/3)` |
-| Trig | `sin(30)`, `cos(60°)`, `tan(45)`, `sin(pi/6)`, `2sin(30)` |
-| Other | `π` or `pi`, powers `2^3` and `2^-1`, brackets, `*`, implicit multiplication `2π` |
+| **Resize** | Pick rows × columns on a small grid. Neighbouring matrices follow, so the product is always possible. |
+| **Transform** | Transpose, exact inverse, identity, random, clear. |
+| **Move things around** | Drag an answer onto a matrix. Paste straight from Excel or `[[1,2],[3,4]]`, and copy back out. |
+| **Undo anything** | Every edit can be undone, and finished work is saved to a history you can restore. |
+| **Show it your way** | Decimals (0 to 10 places) or exact fractions, light or dark. |
+| **Skip the mouse** | The arrow keys follow the picture: right from A walks into the answer, and up from there walks into B. |
 
-Empty cells count as 0. Letters that can't be part of a function name are blocked as you type, and a
-bad entry (including `√-1` or `tan(90°)`) turns red. Sizes go from 1×1 to 8×8 in the GUI (the engine accepts up to 64×64).
+It reshapes itself for small screens too:
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/phones-dark.png">
+  <img src="docs/media/phones-light.png" alt="Three phone-sized screens: an answer being explained, a matrix times its inverse giving the identity, and sin being completed" width="760">
+</picture>
+</p>
 
 ## How it works
 
+```mermaid
+flowchart TB
+    subgraph GUI["Browser · plain JavaScript"]
+        direction LR
+        T(["You type"]) --> E["expr.js<br/>checks the cell"] --> L["app.js<br/>one layout function<br/>places every tile"]
+    end
+
+    subgraph ENGINE["Engine · C++11"]
+        direction LR
+        S["server.cpp<br/>HTTP"] --> P["expr.hpp<br/>√ sin π ^ ( )"] --> M["matrix.hpp<br/>multiply, inverse"] --> Q["rational.hpp<br/>exact fractions"] --> B["bigint.hpp<br/>integers of any size"]
+    end
+
+    GUI <-->|"matrices go down, exact answers come back"| ENGINE
 ```
-web/ (HTML/CSS/JS GUI)  ──HTTP POST /api/multiply[?angle=deg]──▶  matrix_server.exe (C++)
-                         ◀── full values + 3-place decimals + timing (JSON)
+
+The engine is one small program that serves the page and does the arithmetic. It listens on your own computer only, so nothing you type leaves it. You can also skip the GUI and talk to it directly:
+
+```console
+$ curl http://localhost:8080/api/multiply --data-binary $'2 2\n1/3 2\n0 1\n2 1\n3\n1/7'
+{"ok":true,"rows":2,"cols":1,"us":11.400,"cells":[{"f":"9/7","d":"1.286","x":false,"a":false}, ...]}
 ```
 
-- `src/bigint.hpp`: arbitrary-precision integers, so numbers never overflow.
-- `src/rational.hpp`: fractions always kept in lowest terms. Parses ints, decimals, scientific notation and `a/b`.
-- `src/expr.hpp`: evaluates cell expressions (√, sin, cos, tan, π, ^). The result stays an exact fraction
-  whenever the value is rational (`√(9/4)`, `sin 30°`, `8^(1/3)`). Otherwise it is computed in double precision and flagged as inexact.
-- `src/matrix.hpp`: the multiply. A chain is multiplied left to right. Each dot product is accumulated as one unreduced fraction and reduced once at the end. Integer-only matrices never compute a GCD.
-- `src/server.cpp`: a tiny dependency-free HTTP server (`select()` loop) that also serves the GUI.
+`f` is the full value, `d` is the rounded one, `x` says whether rounding lost nothing, and `a` marks values that can't be exact, such as √2.
 
-A 4×4 multiply takes a few microseconds for integers and about 30 µs for messy fractions.
-The whole browser → C++ → browser round trip is under 1 ms. Live timings are shown next to the Multiply button.
+## Engineering highlights
 
-## Tests
+### Exact means exact
+
+Multiply a matrix by its inverse and you should get the identity: ones on the diagonal, zeros everywhere else. The [Hilbert matrix](https://en.wikipedia.org/wiki/Hilbert_matrix) (1, 1/2, 1/3, …) is famous for breaking that, because tiny rounding errors blow up. This is the first row of a 12×12 one in NumPy:
+
+```python
+>>> np.set_printoptions(precision=3, suppress=True)
+>>> H = np.array([[1/(i+j+1) for j in range(12)] for i in range(12)])
+>>> print((H @ np.linalg.inv(H))[0])
+[ 1.    -0.     0.     0.     0.    -0.001 -0.004  0.014  0.002 -0.029
+  0.003  0.001]
+```
+
+NumPy isn't doing anything wrong. That is what 16 digits of precision gets you here. This engine never rounds a fraction, so it returns `1 0 0 0 0 0 0 0 0 0 0 0`, and the same for every other row. Here is the 3×3 version in the app. Inverting B snaps the answer to the identity:
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/inverse-dark.gif">
+  <img src="docs/media/inverse-light.gif" alt="Two 3×3 Hilbert matrices. Choosing Inverse on B turns the answer from messy fractions into exactly the identity matrix" width="720">
+</picture>
+</p>
+
+### It knows when it can't be exact
+
+√2 has no fraction, so pretending otherwise would be a lie. Every value carries a flag that says whether it is still exact, and the flag follows it through the whole calculation. The parser works hard to keep it:
+
+| You type | The engine stores | |
+|---|---|---|
+| `sin(30)` | `1/2` | exact |
+| `√(9/4)` | `3/2` | exact |
+| `8^(1/3)` | `2` | exact |
+| `cbrt(-27)` | `-3` | exact |
+| `√2` | `1.414213562373095` | marked approximate |
+| `tan(90)` | *"tan is undefined here"* | refused, and that cell turns red |
+
+### Simplify once, not at every step
+
+Fractions grow as you add them, so the obvious code simplifies after every step, and simplifying is the slow part. Here each answer is added up as one unsimplified fraction and simplified once at the end. Whole numbers skip that work entirely:
+
+```cpp
+// condensed from src/matrix.hpp
+if (td == den)         num = num + tn;                          // same denominator: just add
+else if (td.isOne())   num = num + tn * den;
+else if (den.isOne())  { num = num * td + tn; den = td; }
+else                   { num = num * td + tn * den; den = den * td; }
+...
+C.at(i, j) = Rational(num, den);                                // the only simplification
+```
+
+Against the obvious version, on the same matrices with identical answers, this is **1.7 to 3.2 times faster**.
+
+### One function draws everything
+
+There is no UI framework. A single `layout()` works out where every tile belongs and puts it there, and the browser animates the difference with a spring. Adding a matrix, resizing one, undoing five steps or resizing the window is all the same operation, so nothing can end up in the wrong place. With eleven 8×8 matrices on screen (1,344 tiles), a keystroke takes 12 to 19 ms.
+
+### Tested by things that don't share its code
+
+A calculator checking itself proves nothing, so the answers are checked against arithmetic the engine has no part in:
+
+| Suite | Checks | How it knows the right answer |
+|---|---:|---|
+| [Engine](tests/test_core.cpp), C++ | 13,918 | 64-bit integer arithmetic and hand-worked cases |
+| [API](tests/test_api.py), Python | 7,024 | Python's own exact `Fraction` type |
+| [GUI](tests/test_gui.mjs), Node | 900 | JavaScript's `BigInt`, on what is actually on screen |
+
+The GUI suite drives a real browser with real key presses, clicks, drags and taps. It covers all 64 shape combinations from 1×1 to 4×4 and window sizes from phone to large desktop, in about 15 seconds.
+
+## Run it yourself
+
+**Windows:** download the project and double-click **`run.bat`**. It builds the engine the first time and opens the app in your browser. You need `g++` ([MinGW](https://www.mingw-w64.org/)) on your PATH, and nothing else.
+
+**Linux or macOS:** the code is written to be portable, but I've only tested it on Windows so far.
+
+```sh
+cmake -S . -B build && cmake --build build
+./build/matrix_server
+```
+
+<details>
+<summary><b>Run the tests</b></summary>
 
 ```bat
-build.bat test                                   :: C++ unit tests (13,600+ checks)
-
-build\matrix_server.exe --no-browser --port 8090
-python tests\test_api.py 8090                    :: HTTP API vs Python's exact Fraction
-node tests\test_gui.mjs 8090                     :: drives the real GUI in headless Edge/Chrome
+build.bat test
 ```
 
-What is covered:
-- **Every shape** (m×n)·(n×p) for m, n, p ∈ {1, 2, 3, 4} (all 64 combinations). The tests mix integers,
-  fractions, decimals and scientific notation, and check results against independent exact
-  arithmetic (C++ int64, Python `Fraction`, JS `BigInt`).
-- **Answer reuse:** results fed back into A and into B, chained repeatedly, still exact. For example,
-  the 4×4 Hilbert matrix times its inverse is exactly the identity.
-- **Chains** of 2 to 6 matrices against pairwise multiplication, and rejection of a 7th matrix.
-- **Expressions:** exact cases (`sin 30° = 1/2`, `cbrt(-27) = -3`), irrational ones rounded to 3 places,
-  DEG/RAD switching, and errors such as `√-1` and `tan 90°`.
-- **GUI:** real key presses for entry and navigation, Enter-to-compute, history, Use as A/B,
-  paste (`[[…]]` and Excel TSV), undo, blocked letters, division-by-zero errors with recovery,
-  adding and removing matrices up to six, the Insert keypad, value previews, and the DEG/RAD switch.
+The other two need the engine running. Start it, then use a second window (Python 3 and Node 22 or newer):
+
+```bat
+build\matrix_server.exe --no-browser --port 8090
+```
+```bat
+python tests\test_api.py 8090
+node tests\test_gui.mjs 8090
+```
+
+</details>
+
+Every shortcut, accepted input and option is in the **[user guide](docs/guide.md)**.
+
+## Known limits
+
+- **Irrational numbers are approximate.** Anything with √2 or π in it is computed to about 16 digits, like in most calculators. Those values are marked, never passed off as exact.
+- **It runs on your own computer.** There is no hosted version yet. Compiling the engine to WebAssembly would let the whole thing run in a browser tab, and that's the next thing I'd build.
+- **The GUI stops at 8×8.** The engine takes up to 64×64, but past 8×8 the picture stops being readable.
+
+## Repository map
+
+| Path | What's inside |
+|---|---|
+| [`src/`](src) | The engine: [big integers](src/bigint.hpp), [fractions](src/rational.hpp), [expressions](src/expr.hpp), [matrices](src/matrix.hpp), [web server](src/server.cpp) |
+| [`web/`](web) | The GUI: [layout and interaction](web/app.js), [expression checks](web/expr.js), [styles](web/style.css) |
+| [`tests/`](tests) | The three suites above |
+| [`docs/`](docs) | User guide and the media on this page |
+| [`tools/`](tools) | Bundles the GUI's libraries, so the app works offline |
+
+---
+
+<p align="center">
+  Made by <a href="https://github.com/Swiftyyy404">Swiftyyy404</a><br>
+  <sub>With <a href="https://motion.dev">Motion</a>, <a href="https://number-flow.barvian.me">NumberFlow</a>, <a href="https://floating-ui.com">Floating UI</a>, <a href="https://lucide.dev">Lucide</a> and the typeface <a href="https://fonts.google.com/specimen/Familjen+Grotesk">Familjen Grotesk</a>. Each keeps its own licence.</sub>
+</p>
