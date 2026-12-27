@@ -254,6 +254,6 @@ Every shortcut, accepted input and option is in the **[user guide](docs/guide.md
 ---
 
 <p align="center">
-  Made by <a href="https://github.com/Swiftyyy404">Swiftyyy404</a><br>
+  Made by <a href="https://github.com/Swiftyyy404">Swiftyyy404</a>, free to use under the <a href="LICENSE">MIT licence</a><br>
   <sub>With <a href="https://motion.dev">Motion</a>, <a href="https://number-flow.barvian.me">NumberFlow</a>, <a href="https://floating-ui.com">Floating UI</a>, <a href="https://lucide.dev">Lucide</a> and the typeface <a href="https://fonts.google.com/specimen/Familjen+Grotesk">Familjen Grotesk</a>. Each keeps its own licence.</sub>
 </p>

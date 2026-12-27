@@ -1,6 +1,7 @@
 {
   "name": "matrix-multiplier-ui",
   "private": true,
+  "license": "MIT",
   "description": "Builds the website and the bundled UI libraries. The desktop app runs without Node.",
   "scripts": {
     "vendor": "node tools/vendor.mjs",
