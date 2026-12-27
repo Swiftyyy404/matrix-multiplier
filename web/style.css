@@ -47,6 +47,7 @@ svg { display: block; }
 header { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px 0; flex: none; }
 h1 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
 nav { display: flex; gap: 2px; }
+#visits { margin: 1px auto 0 14px; color: var(--soft); font-size: 15px; white-space: nowrap; }   /* website only: site/visits.js */
 .ib { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; transition: background var(--fast), opacity var(--fast); }
 .ib.small { width: 32px; height: 32px; border-radius: 9px; }
 .ib:hover:not(:disabled), .ib[aria-expanded="true"] { background: var(--key); }
@@ -278,6 +279,10 @@ kbd { font: inherit; font-size: 13px; font-weight: 600; min-width: 24px; padding
   header { padding: 10px 8px 0 16px; }
   h1 { font-size: 16px; gap: 10px; }
   nav { gap: 0; }
+  header { position: relative; }
+  #visits { position: absolute; left: 54px; bottom: 2px; margin: 0; font-size: 12px; line-height: 1; }   /* under the name, both centred on the logo */
+  h1:has(+ #visits) { padding-bottom: 12px; }
+  h1:has(+ #visits) svg { translate: 0 6px; }
   .ib { width: 38px; }
   #keys { display: none; }
   footer { padding-inline: 8px; }

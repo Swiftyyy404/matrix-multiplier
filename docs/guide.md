@@ -78,6 +78,11 @@ To undo a bad release, run `git revert <commit>` and push.
 To build it on your own computer, install [Emscripten](https://emscripten.org/docs/getting_started/downloads.html), then run `npm run site` and `npm run preview`.
 Moving to your own domain only needs `SITE_URL` set for the build step in `.github/workflows/site.yml`, plus the domain in the repository's Pages settings.
 
+## Counting visits
+
+[`site/visits.js`](../site/visits.js) counts visits to the website with [GoatCounter](https://matrixmultiplier.goatcounter.com). The total appears beside the name from 500 visits on; `SHOW_FROM` in that file sets the number, and it can lag by up to four hours.
+The desktop app and previews count nothing. To leave out your own visits, add your IP address under **Settings → Tracking → Ignore IPs** on GoatCounter.
+
 ## Rebuilding the GUI libraries
 
 The libraries in `web/vendor/` are already bundled, so running the app doesn't need Node. To update them:

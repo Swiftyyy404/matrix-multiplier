@@ -73,7 +73,7 @@ const KEYS = {
 const ALT = 1, CTRL = 2;
 
 // A private window with the app open, plus helpers that act on it.
-async function open({ still = false } = {}) {
+async function open({ still = false, visits = '0' } = {}) {
   const { browserContextId } = await send('Target.createBrowserContext');
   const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId, width: 1400, height: 1000 });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
@@ -82,6 +82,9 @@ async function open({ still = false } = {}) {
   await cdp('Runtime.enable');
   await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
   if (still) await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  // Tests never reach the visitor counter: nothing is counted, and its total is whatever the test says.
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const real = window.fetch; window.counted = 0; navigator.sendBeacon = () => !!++window.counted;
+    window.fetch = (url, ...rest) => String(url).includes('goatcounter') ? Promise.resolve(new Response(${literal(JSON.stringify({ count: visits }))})) : real(url, ...rest); })()` });
   await cdp('Page.navigate', { url: APP });
 
   const t = { cdp };
@@ -655,6 +658,25 @@ async function labelsFit(w, h) {   // any shape, any window
   }
 }
 
+async function visitorCount() {   // the website only: shown from 500 visits on, beside or under the name
+  const shown = `document.querySelector('#visits')?.textContent ?? ''`;
+  for (const [visits, want] of [['0', ''], ['499', ''], ['500', '500 visits'], ['1\u202f234', '1,234 visits'], ['oops', '']]) {
+    const t = await open({ visits });
+    if (!await t.ev(`!!document.querySelector('script[data-counter]')`)) { check(await t.ev(shown) === '', 'no visitor count in the desktop app'); return; }
+    await sleep(100);
+    await t.until(shown, `count of ${visits}`, want);
+    if (APP.includes('127.0.0.1')) check(await t.ev('window.counted') === 0, 'a preview is not counted');
+    if (visits.length < 5) continue;
+    for (const w of [1280, 700, 390, 320]) {
+      await t.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: 780, deviceScaleFactor: 1, mobile: false });
+      check(await t.ev(`(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(), v = box('#visits'), n = box('nav'), h = box('h1'), head = box('header');
+        const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+        const text = document.createRange(); text.selectNodeContents(document.querySelector('h1').lastChild);
+        return apart(v, n) && apart(v, text.getBoundingClientRect()) && v.bottom <= head.bottom + 1; })()`), `the count touches nothing at ${w} px`);
+    }
+  }
+}
+
 async function inverses() {
   const t = await open();
   await t.size(3, 3, 3);
@@ -729,7 +751,7 @@ async function main() {
     if (p) { pending.delete(d.id); d.error ? p.rej(new Error(d.error.message)) : p.res(d.result); }
   };
   const t0 = Date.now();
-  const parts = { 'shapes 1': () => everyShape(1), 'shapes 2': () => everyShape(2), 'shapes 3': () => everyShape(3), 'shapes 4': () => everyShape(4), editing, chains, expressions, fractions, powers: powersAsWritten, 'power button': powerButton, autocomplete, useAsPicker, phone, 'labels 390': () => labelsFit(390, 780), 'labels 800': () => labelsFit(800, 700), 'labels 1280': () => labelsFit(1280, 720), 'labels 1920': () => labelsFit(1920, 1080), inverses, history: historyAndFractions };
+  const parts = { 'shapes 1': () => everyShape(1), 'shapes 2': () => everyShape(2), 'shapes 3': () => everyShape(3), 'shapes 4': () => everyShape(4), editing, chains, expressions, fractions, powers: powersAsWritten, 'power button': powerButton, autocomplete, useAsPicker, phone, 'labels 390': () => labelsFit(390, 780), 'labels 800': () => labelsFit(800, 700), 'labels 1280': () => labelsFit(1280, 720), 'labels 1920': () => labelsFit(1920, 1080), 'visitor count': visitorCount, inverses, history: historyAndFractions };
   const todo = Object.entries(parts);
   const lane = async () => { for (let p; (p = todo.shift());) await p[1]().catch((e) => check(false, `${p[0]} stopped: ${e.message}`)); };
   await Promise.all(Array.from({ length: CI ? 4 : todo.length }, lane));

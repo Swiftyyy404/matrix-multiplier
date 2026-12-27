@@ -187,7 +187,7 @@ A calculator checking itself proves nothing, so the answers are checked against 
 |---|---:|---|
 | [Engine](tests/test_core.cpp), C++ | 13,933 | 64-bit integer arithmetic and hand-worked cases |
 | [API](tests/test_api.py), Python | 7,024 | Python's own exact `Fraction` type |
-| [GUI](tests/test_gui.mjs), Node | 900 | JavaScript's `BigInt`, on what is actually on screen |
+| [GUI](tests/test_gui.mjs), Node | 919 | JavaScript's `BigInt`, on what is actually on screen |
 
 The GUI suite drives a real browser with real key presses, clicks, drags and taps. It covers all 64 shape combinations from 1×1 to 4×4 and window sizes from phone to large desktop, in about 15 seconds.
 
@@ -195,7 +195,7 @@ The GUI suite drives a real browser with real key presses, clicks, drags and tap
 
 People will type anything into a public calculator. 100,000 nested brackets used to crash the parser, and a tower of powers like `((9^256)^256)^256` would have run for ages on a number with millions of digits. Both are now refused straight away, and [tests](tests/test_core.cpp) keep it that way.
 
-The website has no server of its own, no database, no accounts, no cookies and no tracking, so there is very little to attack and nothing to leak. A content security policy blocks scripts from anywhere else.
+The website has no server of its own, no database, no accounts and no cookies, so there is very little to attack and nothing to leak. Visits are counted [without identifying anyone](https://swiftyyy404.github.io/matrix-multiplier/privacy.html), and a content security policy blocks scripts from anywhere else.
 
 ### Every push is tested, then goes live
 
