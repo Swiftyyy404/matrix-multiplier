@@ -7,7 +7,6 @@
 //            B      C
 //     A     AB    ABC
 
-const API = location.protocol.startsWith('http') ? '' : 'http://localhost:8080';
 const MAXN = 8;                                 // rows / columns per matrix
 const NAMES = [...'ABCDEFGHIJK'];               // up to 11 matrices = 10 multiplications
 const MAXM = NAMES.length;
@@ -997,11 +996,7 @@ async function compute() {
   const ms = cloneAll(mats), ang = angle;
   let replies;
   try {
-    replies = await Promise.all(ms.slice(1).map(async (_, s) => {
-      const r = await fetch(`${API}/api/multiply${ang === 'deg' ? '?angle=deg' : ''}`,
-        { method: 'POST', body: ms.slice(0, s + 2).map(wire).join('\n') });
-      return r.json();
-    }));
+    replies = await Promise.all(ms.slice(1).map((_, s) => engine('multiply', ms.slice(0, s + 2).map(wire).join('\n'), ang === 'deg', my)));
   } catch {
     if (my === request) goOffline();
     return null;
@@ -1041,7 +1036,7 @@ function goOffline() {
   online = false;
   answers = null;
   board.classList.add('stale');
-  note('The engine isn’t running. Start run.bat.');
+  note(ONLINE ? 'The calculator didn’t load. Check your connection.' : 'The engine isn’t running. Start run.bat.');
   layout();
   setTimeout(() => { if (!online) compute(); }, 2000);
 }
@@ -1234,7 +1229,7 @@ async function invert(k) {
   if (firstInvalid()) { judge(); return; }
   let r;
   try {
-    r = await (await fetch(`${API}/api/inverse${angle === 'deg' ? '?angle=deg' : ''}`, { method: 'POST', body: wire(m) })).json();
+    r = await engine('inverse', wire(m), angle === 'deg');
   } catch { goOffline(); return; }
   if (mats[k]?.id !== m.id || !sameMatrix(mats[k], m)) return;   // edited meanwhile
   if (r.ok) put(k, r.rows, r.cols, (i, j) => r.cells[i * r.cols + j].f);
@@ -1419,7 +1414,8 @@ function openSettings() {
     row('Decimal places', 'places', PLACES.map((p) => [p, p])),
     row('Answers as', 'form', [['decimal', 'Decimals'], ['fraction', 'Fractions']]),
     row('Large numbers', 'group', [[false, '1234567'], [true, '1,234,567']]),
-    row('Theme', 'theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']])), 'bottom-end');
+    row('Theme', 'theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]),
+    ONLINE ? el('div', { class: 'links' }, el('a', { href: 'privacy.html' }, 'Privacy'), el('a', { href: 'https://github.com/Swiftyyy404/matrix-multiplier' }, 'Source code')) : null), 'bottom-end');
 }
 $('#settings').addEventListener('click', openSettings);
 

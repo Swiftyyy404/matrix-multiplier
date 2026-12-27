@@ -224,6 +224,10 @@ hr { width: calc(100% - 24px); height: 1px; margin: 5px 12px; border: 0; backgro
 .seg button:hover { background: var(--key-hi); }
 .seg [aria-pressed="true"], .seg [aria-pressed="true"]:hover { background: var(--ink); color: var(--bg); }
 
+.links { display: flex; gap: 20px; padding-top: 2px; font-size: 15px; }
+.links a { color: var(--soft); text-underline-offset: 3px; }
+.links a:hover { color: var(--ink); }
+
 .menu button:hover, .menu button:focus-visible { background: var(--key); outline: 0; }
 .menu [data-act="remove"]:hover, .menu [data-act="remove"]:focus-visible { background: var(--bad); color: var(--on); }
 
