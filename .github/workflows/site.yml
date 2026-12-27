@@ -1,0 +1,89 @@
+# Every push and pull request is tested. Pushes to main go live if everything passes.
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  desktop-linux:
+    name: Desktop app on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: cmake -S . -B build && cmake --build build -j4
+      - run: ./build/test_core
+      - name: API and GUI tests
+        run: |
+          ./build/matrix_server --no-browser --port 8090 &
+          sleep 1
+          python3 tests/test_api.py 8090
+          node tests/test_gui.mjs 8090
+
+  desktop-windows:
+    name: Desktop app on Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: .\build.bat test
+        shell: cmd
+
+  website:
+    name: Website
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      - name: Known vulnerabilities in dependencies
+        run: npm audit --audit-level=moderate
+      - name: Bundled libraries match package.json
+        run: |
+          node node_modules/esbuild/install.js
+          npm run vendor
+          git diff --exit-code --stat web/vendor || { echo "::error::Run 'npm install && npm run vendor' and commit web/vendor"; exit 1; }
+      - uses: mymindstorm/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
+        with: { version: 7.0.5 }
+      - run: npm run site
+      - name: GUI tests against the website
+        run: |
+          npm run preview &
+          sleep 1
+          node tests/test_gui.mjs http://127.0.0.1:8100/matrix-multiplier/
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with: { path: dist }
+
+  deploy:
+    name: Go live
+    needs: [desktop-linux, desktop-windows, website]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
