@@ -14,6 +14,8 @@ const APP = TARGET.includes('://') ? TARGET : `http://127.0.0.1:${TARGET}/`;
 const CI = !!process.env.CI;                 // shared machines are slower: fewer windows at once, more patience
 const DBG = 9300 + Math.floor(Math.random() * 500);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// A value written as JavaScript, safe to put inside code sent to the page.
+const literal = (v) => JSON.stringify(v).replace(/[<>\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const browser = [
@@ -118,7 +120,7 @@ async function open({ still = false } = {}) {
   t.exact = (want, label) => t.until(`(() => { const p = ${lastP}; return ${rows(`.ans[data-p="' + p + '"]`, 'x.dataset.f ?? null')}; })()`, label, want);
   t.shown = (want, label) => t.until(`(() => { const p = ${lastP}; return ${rows(`.ans[data-p="' + p + '"]`, 'x.dataset.d ?? null')}; })()`, label, want);
   t.step = (k, want, label) => t.until(rows(`.ans[data-p="${k}"]`, 'x.dataset.d ?? null'), label, want);
-  t.size = (...dims) => t.ev(`${JSON.stringify(dims)}.forEach((c, k, d) => { if (!k) return;
+  t.size = (...dims) => t.ev(`${literal(dims)}.forEach((c, k, d) => { if (!k) return;
     document.querySelector('.name[data-m="' + 'ABCDEFGHIJK'[k - 1] + '"] .size').click();
     document.querySelector('.sizes:not([inert]) [data-r="' + d[k - 1] + '"][data-c="' + c + '"]').click(); })`);
   t.titles = () => t.ev(`[...document.querySelectorAll('.title[data-t], #answerBar .title')].map((x) => x.textContent)`);
@@ -136,7 +138,7 @@ async function open({ still = false } = {}) {
   t.pick = (m, r, c) => t.ev(`(async () => { document.querySelector('.name[data-m="${m}"] .size').click(); await new Promise((r) => setTimeout(r, 60));
     document.querySelector('.sizes:not([inert]) [data-r="${r}"][data-c="${c}"]').click(); })()`);
   t.paste = (m, text) => t.ev(`(() => { const c = document.querySelector('.in[data-m="${m}"] input'); c.focus();
-    const dt = new DataTransfer(); dt.setData('text', ${JSON.stringify(text)});
+    const dt = new DataTransfer(); dt.setData('text', ${literal(text)});
     c.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); })()`);
   t.saved = () => t.ev(`JSON.parse(localStorage.getItem('mm.history') || '[]')`);
   t.mouse = (type, x, y, buttons = 0) => cdp('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons, clickCount: 1 });
@@ -647,7 +649,7 @@ async function labelsFit(w, h) {   // any shape, any window
   const t = await open();
   await t.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
   for (const dims of [[2, 2, 2], [2, 3, 1], [1, 1, 1], [3, 2, 2, 1], [2, 2, 1, 2, 2, 8], [2, 1, 1, 1, 1, 1, 1], [1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1], [8, 8, 8]]) {
-    await t.ev(`localStorage.setItem('mm.chain', ${JSON.stringify(JSON.stringify({ mats: dims.slice(1).map((c, k) => ({ rows: dims[k], cols: c, cells: Array.from({ length: dims[k] }, () => Array(c).fill('1')) })) }))})`);
+    await t.ev(`localStorage.setItem('mm.chain', ${literal(JSON.stringify({ mats: dims.slice(1).map((c, k) => ({ rows: dims[k], cols: c, cells: Array.from({ length: dims[k] }, () => Array(c).fill('1')) })) }))})`);
     await t.cdp('Page.reload');
     await t.until(`document.querySelectorAll('.name[data-m]').length === ${dims.length - 1} && !!document.querySelector('.ans')?.dataset.d`, `loads ${dims.join('×')}`);
     await t.tidy(`${dims.join('×')} at ${w} px`);
