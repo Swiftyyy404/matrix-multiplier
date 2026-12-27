@@ -1,0 +1,17 @@
+/* The two pages around the app: privacy and 404. Colours come from style.css. */
+html, body { height: auto; min-height: 100%; }
+body { overflow: auto; display: block; }
+main { max-width: 640px; margin: 0 auto; padding: 48px 24px 72px; font-size: 17px; line-height: 1.55; }
+.home { display: inline-flex; align-items: center; gap: 12px; color: inherit; font-size: 18px; font-weight: 600; text-decoration: none; }
+main h1 { display: block; margin: 44px 0 8px; font-size: 40px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; white-space: normal; }
+main h2 { margin: 36px 0 6px; font-size: 21px; font-weight: 600; }
+main p { margin: 0 0 12px; }
+main a:not(.home, .go) { color: inherit; text-underline-offset: 3px; }
+.soft { color: var(--soft); }
+
+.lost { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; text-align: center; padding-block: 24px; }
+.lost h1 { margin: 36px 0 8px; }
+.sum { display: flex; align-items: center; gap: 12px; color: var(--soft); font-size: 30px; font-weight: 600; }
+.sum b { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 22px; background: var(--tone); color: var(--on); font-size: 38px; }
+.go { display: inline-block; margin-top: 20px; padding: 13px 22px; border-radius: 14px; background: var(--ink); color: var(--bg); font-weight: 600; text-decoration: none; }
+@media (max-width: 480px) { .sum { gap: 8px; } .sum b { width: 68px; height: 68px; border-radius: 18px; font-size: 32px; } main h1 { font-size: 34px; } }

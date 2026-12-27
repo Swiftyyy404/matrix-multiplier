@@ -1,9 +1,11 @@
 {
   "name": "matrix-multiplier-ui",
   "private": true,
-  "description": "Only needed to rebuild web/vendor. The app itself runs without Node.",
+  "description": "Builds the website and the bundled UI libraries. The desktop app runs without Node.",
   "scripts": {
-    "vendor": "node tools/vendor.mjs"
+    "vendor": "node tools/vendor.mjs",
+    "site": "node tools/site.mjs",
+    "preview": "node tools/preview.mjs"
   },
   "devDependencies": {
     "@floating-ui/dom": "1.8.1",
