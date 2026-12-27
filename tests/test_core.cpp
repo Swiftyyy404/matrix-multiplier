@@ -1,4 +1,5 @@
 // Unit tests for the exact arithmetic core. Build & run with build.bat test
+#include "../src/expr.hpp"
 #include "../src/matrix.hpp"
 #include <chrono>
 #include <cstdio>
@@ -190,6 +191,25 @@ static void testSpeed() {
 }
 
 // Inverses: exact for rationals (A * inv == I), refused when singular, accurate for irrationals.
+// Anyone can type anything: absurd input must be refused quickly, not crash or hang.
+static void testHostile() {
+    const char* wrap[][2] = {{"(", ")"}, {"-", ""}, {"\xE2\x88\x9A", ""}, {"2^", ""}, {"sin(", ")"}};
+    for (size_t k = 0; k < 5; ++k) {
+        std::string a, b, err;
+        for (int i = 0; i < 100000; ++i) { a += wrap[k][0]; b += wrap[k][1]; }
+        Value v;
+        CHECK(!evalCell(a + "1" + b, false, v, err), std::string("deep nesting refused: ") + wrap[k][0]);
+        CHECK(err.size() < 100, "and the message is short");
+    }
+    Value v;
+    std::string err;
+    CHECK(evalCell("((((((((((1/3))))))))))", false, v, err), "ordinary nesting is fine");
+    CHECK(evalCell("9^256", false, v, err) && v.exact, "large powers stay exact");
+    CHECK(!evalCell("((9^256)^256)^256", false, v, err), "towers of powers refused");
+    CHECK(!evalCell("((1/9)^256)^256", false, v, err), "and their reciprocals");
+    CHECK(!evalCell("1e999999999", false, v, err), "absurd exponents refused");
+}
+
 static void testInverse() {
     std::string err;
     for (int trial = 0; trial < 300; ++trial) {
@@ -220,6 +240,7 @@ int main() {
     testKnownFractions();
     testChaining();
     testInverse();
+    testHostile();
     testSpeed();
     printf("%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

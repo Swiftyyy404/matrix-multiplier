@@ -61,7 +61,7 @@ inline bool smallInt(const BigInt& b, long& out) {
 
 class ExprParser {
 public:
-    ExprParser(const std::string& s, bool degrees) : s_(s), p_(0), degrees_(degrees) {}
+    ExprParser(const std::string& s, bool degrees) : s_(s), p_(0), degrees_(degrees), depth_(0) {}
 
     bool parse(Value& out, std::string& err) {
         if (s_.empty()) { out = Value(); return true; }
@@ -74,6 +74,11 @@ private:
     std::string s_;
     size_t p_;
     bool degrees_;
+    int depth_;
+
+    // Hostile input must not be able to exhaust the stack or the memory.
+    enum { MAX_DEPTH = 200, MAX_LIMBS = 1200 };   // nesting; about 10,000 digits
+    struct Deeper { int& d; Deeper(int& n) : d(n) { ++d; } ~Deeper() { --d; } };
 
     bool peek(const char* t) const { return s_.compare(p_, strlen(t), t) == 0; }
     bool eat(const char* t) { if (peek(t)) { p_ += strlen(t); return true; } return false; }
@@ -117,6 +122,8 @@ private:
     }
 
     bool unary(Value& v, std::string& err) {
+        Deeper level(depth_);
+        if (depth_ > MAX_DEPTH) { err = "nested too deeply"; return false; }
         if (eat("-")) {
             if (!unary(v, err)) return false;
             v = Value(Rational() - v.r, v.exact);
@@ -141,6 +148,8 @@ private:
     }
 
     bool primary(Value& v, std::string& err) {
+        Deeper level(depth_);
+        if (depth_ > MAX_DEPTH) { err = "nested too deeply"; return false; }
         if (p_ >= s_.size()) return fail(err, "missing number");
         if (eat("(")) {
             if (!expr(v, err)) return false;
@@ -254,7 +263,10 @@ private:
             }
             if (ok) {
                 Rational r(1);
-                for (long i = 0; i < (p < 0 ? -p : p); ++i) r = r * b;
+                for (long i = 0; i < (p < 0 ? -p : p); ++i) {
+                    r = r * b;
+                    if (r.num().limbs() > MAX_LIMBS || r.den().limbs() > MAX_LIMBS) return fail(err, "number too large");
+                }
                 v = Value(p < 0 ? Rational(r.den(), r.num()) : r, v.exact);
                 return true;
             }

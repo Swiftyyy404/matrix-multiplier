@@ -52,6 +52,7 @@ public:
     }
 
     bool isZero() const { return d_.empty(); }
+    size_t limbs() const { return d_.size(); }   // 9 decimal digits each
     bool isNeg() const { return neg_; }
     bool isOne() const { return !neg_ && d_.size() == 1 && d_[0] == 1; }
     BigInt abs() const { BigInt r = *this; r.neg_ = false; return r; }
