@@ -5,14 +5,13 @@
 // answers exactly, then tests reuse, paste, navigation, undo, chains, expressions, history,
 // dragging and errors. Independent parts run side by side, each in its own private window.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const TARGET = process.argv[2] || '8080';
 const APP = TARGET.includes('://') ? TARGET : `http://127.0.0.1:${TARGET}/`;
 const CI = !!process.env.CI;                 // shared machines are slower: fewer windows at once, more patience
-const DBG = 9300 + Math.floor(Math.random() * 500);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A value written as JavaScript, safe to put inside code sent to the page.
 const literal = (v) => JSON.stringify(v).replace(/[<>\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
@@ -28,7 +27,7 @@ const browser = [
 if (!browser) { console.error('No Edge/Chrome found'); process.exit(2); }
 
 const profile = mkdtempSync(path.join(tmpdir(), 'mm-gui-'));
-const proc = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', ...(CI ? ['--no-sandbox'] : []), `--remote-debugging-port=${DBG}`,
+const proc = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', ...(CI ? ['--no-sandbox'] : []), '--remote-debugging-port=0',
   `--user-data-dir=${profile}`, '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
 
 let passes = 0, fails = 0;
@@ -713,9 +712,14 @@ async function historyAndFractions() {
 
 async function main() {
   let url;
-  for (let k = 0; k < 100 && !url; k++) {
-    try { url = (await (await fetch(`http://127.0.0.1:${DBG}/json/version`)).json()).webSocketDebuggerUrl; } catch { await sleep(100); }
+  for (let k = 0; k < (CI ? 600 : 150) && !url; k++) {   // the browser picks a free port and writes it down once it is ready
+    try {
+      const [port, where] = readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').trim().split('\n');
+      if (where) url = `ws://127.0.0.1:${port}${where}`;
+    } catch { /* not yet */ }
+    if (!url) await sleep(100);
   }
+  if (!url) throw new Error(`the browser didn't start${proc.exitCode === null ? '' : ` (exit code ${proc.exitCode})`}`);
   ws = new WebSocket(url);
   await new Promise((r) => (ws.onopen = r));
   ws.onmessage = (msg) => {
