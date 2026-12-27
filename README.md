@@ -9,10 +9,11 @@
   <img src="https://img.shields.io/badge/C%2B%2B11-exact%20engine-00599C?logo=cplusplus&logoColor=white" alt="C++11 exact engine">
   <img src="https://img.shields.io/badge/JavaScript-no%20framework-F7DF1E?logo=javascript&logoColor=black" alt="JavaScript, no framework">
   <img src="https://img.shields.io/badge/engine%20dependencies-0-6fc75f" alt="Zero engine dependencies">
-  <img src="https://img.shields.io/badge/checks%20passing-21%2C842-6fc75f" alt="21,842 checks passing">
+  <a href="https://github.com/Swiftyyy404/matrix-multiplier/actions/workflows/site.yml"><img src="https://github.com/Swiftyyy404/matrix-multiplier/actions/workflows/site.yml/badge.svg" alt="Test and deploy status"></a>
 </p>
 
 <p align="center">
+  <a href="https://swiftyyy404.github.io/matrix-multiplier/"><b>Open the app</b></a> ·
   <a href="#blue--yellow--green">The idea</a> ·
   <a href="#a-quick-tour">Tour</a> ·
   <a href="#how-it-works">How it works</a> ·
@@ -44,8 +45,9 @@ Colour carries the rest. Matrices take turns being blue and yellow, and wherever
 | **0** | rounding error on a 12×12 inverse where NumPy is off by up to 0.075 ([see it](#exact-means-exact)) |
 | **18 µs** | to multiply two 4×4 integer matrices exactly, or 45 µs when they're full of fractions |
 | **36 ms** | to multiply a chain of eleven 8×8 fraction matrices, with answers up to 70 characters long |
-| **21,842** | checks across three test suites, which compare the engine with exact arithmetic in two other languages |
-| **1,195** | lines of C++ for the whole engine: big integers, fractions, expression parser, matrices and web server |
+| **21,857** | checks across three test suites, which compare the engine with exact arithmetic in two other languages |
+| **1,235** | lines of C++ for the whole engine: big integers, fractions, expression parser, matrices and web server |
+| **191 KB** | for that engine as WebAssembly, which is what runs on the website |
 
 <sub>Speeds are medians, measured inside the engine on a Windows 11 laptop.</sub>
 
@@ -110,7 +112,9 @@ flowchart TB
     GUI <-->|"matrices go down, exact answers come back"| ENGINE
 ```
 
-The engine is one small program that serves the page and does the arithmetic. It listens on your own computer only, so nothing you type leaves it. You can also skip the GUI and talk to it directly:
+The same C++ runs in two places. On [the website](https://swiftyyy404.github.io/matrix-multiplier/) it's compiled to WebAssembly and runs inside your browser, in a background worker so typing never waits for it. On your computer it's one small program that serves the page and does the arithmetic. Either way, nothing you type leaves your device.
+
+The desktop version can also be used without the GUI:
 
 ```console
 $ curl http://localhost:8080/api/multiply --data-binary $'2 2\n1/3 2\n0 1\n2 1\n3\n1/7'
@@ -181,17 +185,29 @@ A calculator checking itself proves nothing, so the answers are checked against 
 
 | Suite | Checks | How it knows the right answer |
 |---|---:|---|
-| [Engine](tests/test_core.cpp), C++ | 13,918 | 64-bit integer arithmetic and hand-worked cases |
+| [Engine](tests/test_core.cpp), C++ | 13,933 | 64-bit integer arithmetic and hand-worked cases |
 | [API](tests/test_api.py), Python | 7,024 | Python's own exact `Fraction` type |
 | [GUI](tests/test_gui.mjs), Node | 900 | JavaScript's `BigInt`, on what is actually on screen |
 
 The GUI suite drives a real browser with real key presses, clicks, drags and taps. It covers all 64 shape combinations from 1×1 to 4×4 and window sizes from phone to large desktop, in about 15 seconds.
 
+### Safe to put in front of strangers
+
+People will type anything into a public calculator. 100,000 nested brackets used to crash the parser, and a tower of powers like `((9^256)^256)^256` would have run for ages on a number with millions of digits. Both are now refused straight away, and [tests](tests/test_core.cpp) keep it that way.
+
+The website has no server of its own, no database, no accounts, no cookies and no tracking, so there is very little to attack and nothing to leak. A content security policy blocks scripts from anywhere else.
+
+### Every push is tested, then goes live
+
+[One workflow](.github/workflows/site.yml) builds the desktop app on Linux and Windows and the website with WebAssembly, runs the test suites, and scans the dependencies for known vulnerabilities. The site only updates if all of it passes.
+
 ## Run it yourself
+
+The quickest way is [the website](https://swiftyyy404.github.io/matrix-multiplier/). To run the desktop version:
 
 **Windows:** download the project and double-click **`run.bat`**. It builds the engine the first time and opens the app in your browser. You need `g++` ([MinGW](https://www.mingw-w64.org/)) on your PATH, and nothing else.
 
-**Linux or macOS:** the code is written to be portable, but I've only tested it on Windows so far.
+**Linux:** you need CMake and a C++ compiler. macOS should work the same way, but it's untested.
 
 ```sh
 cmake -S . -B build && cmake --build build
@@ -222,18 +238,18 @@ Every shortcut, accepted input and option is in the **[user guide](docs/guide.md
 ## Known limits
 
 - **Irrational numbers are approximate.** Anything with √2 or π in it is computed to about 16 digits, like in most calculators. Those values are marked, never passed off as exact.
-- **It runs on your own computer.** There is no hosted version yet. Compiling the engine to WebAssembly would let the whole thing run in a browser tab, and that's the next thing I'd build.
 - **The GUI stops at 8×8.** The engine takes up to 64×64, but past 8×8 the picture stops being readable.
 
 ## Repository map
 
 | Path | What's inside |
 |---|---|
-| [`src/`](src) | The engine: [big integers](src/bigint.hpp), [fractions](src/rational.hpp), [expressions](src/expr.hpp), [matrices](src/matrix.hpp), [web server](src/server.cpp) |
+| [`src/`](src) | The engine: [big integers](src/bigint.hpp), [fractions](src/rational.hpp), [expressions](src/expr.hpp), [matrices](src/matrix.hpp), [requests](src/api.hpp), [web server](src/server.cpp), [WebAssembly entry](src/wasm.cpp) |
 | [`web/`](web) | The GUI: [layout and interaction](web/app.js), [expression checks](web/expr.js), [styles](web/style.css) |
 | [`tests/`](tests) | The three suites above |
 | [`docs/`](docs) | User guide and the media on this page |
-| [`tools/`](tools) | Bundles the GUI's libraries, so the app works offline |
+| [`site/`](site) | What only the website needs: privacy page, 404 page, icons, search and share info |
+| [`tools/`](tools) | Builds the website and bundles the GUI's libraries |
 
 ---
 

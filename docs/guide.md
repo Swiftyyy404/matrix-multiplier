@@ -60,6 +60,24 @@ Both endpoints take plain text: `rows cols`, then the rows, one matrix after ano
 Each answer comes back as `f` (full value), `d` (rounded to 3 places), `x` (true if `d` lost nothing) and `a` (true if the value is approximate).
 `us` is the time the calculation took, in microseconds.
 
+## Updating the website
+
+[The website](https://swiftyyy404.github.io/matrix-multiplier/) updates itself. Push to `main`, and if every test passes the new version is live a few minutes later. Follow it under **Actions** on GitHub.
+
+For bigger changes, use a branch so nothing goes live until you're happy with it:
+
+```sh
+git switch -c my-change
+git commit -am "Describe the change"
+git push -u origin my-change
+gh pr create --fill      # the tests run here; merging puts it live
+```
+
+To undo a bad release, run `git revert <commit>` and push.
+
+To build it on your own computer, install [Emscripten](https://emscripten.org/docs/getting_started/downloads.html), then run `npm run site` and `npm run preview`.
+Moving to your own domain only needs `SITE_URL` set for the build step in `.github/workflows/site.yml`, plus the domain in the repository's Pages settings.
+
 ## Rebuilding the GUI libraries
 
 The libraries in `web/vendor/` are already bundled, so running the app doesn't need Node. To update them:
