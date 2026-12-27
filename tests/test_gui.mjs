@@ -1,17 +1,17 @@
 // Drives the real GUI in headless Edge/Chrome via the DevTools protocol.
 //   build\matrix_server.exe --no-browser --port 8090
-//   node tests\test_gui.mjs 8090 [screenshot.png]
+//   node tests\test_gui.mjs 8090            (or a full address, to test the website build)
 // Types every shape (m x n)·(n x p), m,n,p in 1..4, with real key events and checks the
 // answers exactly, then tests reuse, paste, navigation, undo, chains, expressions, history,
 // dragging and errors. Independent parts run side by side, each in its own private window.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const PORT = process.argv[2] || '8080';
-const SHOT = process.argv[3];
-const APP = `http://127.0.0.1:${PORT}/`;
+const TARGET = process.argv[2] || '8080';
+const APP = TARGET.includes('://') ? TARGET : `http://127.0.0.1:${TARGET}/`;
+const CI = !!process.env.CI;                 // shared machines are slower: fewer windows at once, more patience
 const DBG = 9300 + Math.floor(Math.random() * 500);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -26,7 +26,7 @@ const browser = [
 if (!browser) { console.error('No Edge/Chrome found'); process.exit(2); }
 
 const profile = mkdtempSync(path.join(tmpdir(), 'mm-gui-'));
-const proc = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', `--remote-debugging-port=${DBG}`,
+const proc = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', ...(CI ? ['--no-sandbox'] : []), `--remote-debugging-port=${DBG}`,
   `--user-data-dir=${profile}`, '--window-size=1400,1000', 'about:blank'], { stdio: 'ignore' });
 
 let passes = 0, fails = 0;
@@ -92,7 +92,7 @@ async function open({ still = false } = {}) {
   };
   t.until = async (expr, label, want = true) => {
     let got;
-    for (let k = 0; k < 150; k++) {
+    for (let k = 0; k < (CI ? 600 : 150); k++) {
       got = await t.ev(expr).catch(() => undefined);
       if (same(got, want)) { passes++; return true; }
       await sleep(20);
@@ -697,11 +697,6 @@ async function historyAndFractions() {
   await t.until(`JSON.parse(localStorage.getItem('mm.history'))[0].mats[1].cells[0][0]`, 'second pause saved', '7');
   check((await t.saved()).length === count, 'work in progress keeps one entry');
   await t.key('z', CTRL);
-  if (SHOT) {
-    await t.ev(`document.activeElement.blur()`);
-    await sleep(700);
-    writeFileSync(SHOT, Buffer.from((await t.cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-  }
   await t.menu('A', 'clear');
   await t.ev(`document.querySelector('#history').click()`);
   const saved = await t.saved(), at = saved.findIndex((h) => same(h.mats[1].cells, B));
@@ -729,7 +724,9 @@ async function main() {
   };
   const t0 = Date.now();
   const parts = { 'shapes 1': () => everyShape(1), 'shapes 2': () => everyShape(2), 'shapes 3': () => everyShape(3), 'shapes 4': () => everyShape(4), editing, chains, expressions, fractions, powers: powersAsWritten, 'power button': powerButton, autocomplete, useAsPicker, phone, 'labels 390': () => labelsFit(390, 780), 'labels 800': () => labelsFit(800, 700), 'labels 1280': () => labelsFit(1280, 720), 'labels 1920': () => labelsFit(1920, 1080), inverses, history: historyAndFractions };
-  await Promise.all(Object.entries(parts).map(([name, fn]) => fn().catch((e) => check(false, `${name} stopped: ${e.message}`))));
+  const todo = Object.entries(parts);
+  const lane = async () => { for (let p; (p = todo.shift());) await p[1]().catch((e) => check(false, `${p[0]} stopped: ${e.message}`)); };
+  await Promise.all(Array.from({ length: CI ? 4 : todo.length }, lane));
   console.log(`  verified ${shapes} shapes and every feature in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
 
