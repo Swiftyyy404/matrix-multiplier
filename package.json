@@ -10,7 +10,7 @@
   },
   "devDependencies": {
     "@floating-ui/dom": "1.8.1",
-    "@fontsource-variable/familjen-grotesk": "6.0.0",
+    "@fontsource-variable/familjen-grotesk": "6.0.1",
     "esbuild": "0.28.2",
     "lucide": "1.96.0",
     "motion": "15.0.3",
